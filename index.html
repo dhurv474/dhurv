@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🚗 Street Racer</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; }
+    body {
+      background: #0a0a0f;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; font-family: 'Orbitron', monospace; overflow: hidden;
+    }
+    #gameWrapper { position: relative; display: flex; gap: 20px; align-items: flex-start; }
+    #sidebar { width: 155px; display: flex; flex-direction: column; gap: 11px; padding-top: 8px; }
+    .stat-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,80,0,0.3); border-radius: 8px; padding: 11px 13px; position: relative; overflow: hidden; }
+    .stat-box::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,#ff5000,transparent); }
+    .stat-label { font-size:9px; letter-spacing:2px; color:#ff5000; text-transform:uppercase; margin-bottom:4px; font-family:'Rajdhani',sans-serif; font-weight:600; }
+    .stat-value { font-size:25px; font-weight:900; color:#fff; line-height:1; }
+    .stat-value.small { font-size:17px; }
+    #livesDisplay { display:flex; gap:4px; margin-top:3px; }
+    .heart { font-size:15px; filter:drop-shadow(0 0 4px #ff2244); }
+    .heart.empty { filter:grayscale(1) opacity(0.3); }
+    #speedBar { height:4px; background:rgba(255,255,255,0.1); border-radius:2px; margin-top:5px; overflow:hidden; }
+    #speedFill { height:100%; background:linear-gradient(90deg,#ff5000,#ffcc00); border-radius:2px; width:20%; }
+    #powerupBox { background:rgba(255,255,255,0.03); border:1px solid rgba(100,200,255,0.3); border-radius:8px; padding:9px 11px; position:relative; }
+    #powerupBox::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,#44aaff,transparent); }
+    .pu-label { font-size:9px; letter-spacing:2px; color:#44aaff; text-transform:uppercase; margin-bottom:7px; font-family:'Rajdhani',sans-serif; font-weight:600; }
+    .pu-row { display:flex; align-items:center; gap:5px; margin-bottom:4px; }
+    .pu-icon { font-size:14px; width:19px; text-align:center; }
+    .pu-bar-bg { flex:1; height:5px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; }
+    .pu-bar { height:100%; border-radius:3px; width:0%; transition:width 0.1s linear; }
+    #bar-shield { background:linear-gradient(90deg,#4488ff,#88ccff); }
+    #bar-turbo  { background:linear-gradient(90deg,#ffaa00,#ffee44); }
+    #bar-bomb   { background:linear-gradient(90deg,#ff3300,#ff8844); }
+    #bar-magnet { background:linear-gradient(90deg,#aa44ff,#dd88ff); }
+    .pu-status { font-size:8px; font-family:'Rajdhani',sans-serif; color:rgba(255,255,255,0.4); width:26px; text-align:right; }
+    .pu-status.active { color:#88ffaa; }
+
+    /* Arrow key display */
+    #arrowHint { background:rgba(255,255,255,0.03); border:1px solid rgba(255,80,0,0.2); border-radius:8px; padding:9px 11px; }
+    .arrow-label { font-size:9px; letter-spacing:2px; color:#ff5000; text-transform:uppercase; margin-bottom:8px; font-family:'Rajdhani',sans-serif; font-weight:600; }
+    .arrow-keys { display:flex; flex-direction:column; align-items:center; gap:4px; }
+    .arrow-row { display:flex; gap:4px; justify-content:center; }
+    .key {
+      width:32px; height:32px; background:rgba(255,255,255,0.07); border:1.5px solid rgba(255,80,0,0.4);
+      border-radius:6px; display:flex; align-items:center; justify-content:center;
+      font-size:14px; color:rgba(255,255,255,0.7); transition:all 0.08s;
+      border-bottom:3px solid rgba(255,80,0,0.6);
+    }
+    .key.pressed { background:rgba(255,80,0,0.3); border-color:#ff5000; color:#fff; transform:translateY(1px); border-bottom-width:1px; }
+
+    #canvasContainer {
+      position:relative; border:2px solid rgba(255,80,0,0.4); border-radius:4px;
+      box-shadow:0 0 40px rgba(255,80,0,0.2),inset 0 0 60px rgba(0,0,0,0.5); overflow:hidden;
+      outline: none;
+    }
+    #gameCanvas { display:block; }
+    .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(5,5,10,0.93); z-index:10; gap:15px; }
+    .overlay.hidden { display:none; }
+    .overlay h1 { font-size:33px; font-weight:900; letter-spacing:4px; color:#fff; text-shadow:0 0 30px rgba(255,80,0,0.8); text-align:center; }
+    .overlay h1 span { color:#ff5000; }
+    .overlay p { font-family:'Rajdhani',sans-serif; font-size:13px; letter-spacing:2px; color:rgba(255,255,255,0.5); text-align:center; line-height:1.9; }
+    .btn { background:transparent; border:2px solid #ff5000; color:#ff5000; font-family:'Orbitron',monospace; font-size:12px; font-weight:700; letter-spacing:3px; padding:11px 26px; cursor:pointer; text-transform:uppercase; transition:all 0.2s; position:relative; overflow:hidden; }
+    .btn::before { content:''; position:absolute; inset:0; background:#ff5000; transform:scaleX(0); transform-origin:left; transition:transform 0.2s; z-index:-1; }
+    .btn:hover { color:#fff; } .btn:hover::before { transform:scaleX(1); }
+    #gameOver h1 { color:#ff2244; text-shadow:0 0 30px rgba(255,34,68,0.8); }
+    .final-score { font-size:44px; font-weight:900; color:#ffcc00; text-shadow:0 0 20px rgba(255,200,0,0.6); }
+    .pu-legend { display:grid; grid-template-columns:1fr 1fr; gap:7px 10px; }
+    .pu-leg-item { font-family:'Rajdhani',sans-serif; font-size:11px; letter-spacing:1px; color:rgba(255,255,255,0.6); }
+
+    /* Step-by-step instructions */
+    #stepsBox { display:flex; flex-direction:column; gap:8px; width:340px; }
+    .step-row {
+      display:flex; align-items:center; gap:12px;
+      background:rgba(255,255,255,0.04); border:1px solid rgba(255,80,0,0.2);
+      border-radius:8px; padding:9px 12px;
+      transition: border-color 0.2s;
+    }
+    .step-row:hover { border-color:rgba(255,80,0,0.5); }
+    .step-num {
+      min-width:28px; height:28px; border-radius:50%;
+      background:linear-gradient(135deg,#ff5000,#ff8800);
+      display:flex; align-items:center; justify-content:center;
+      font-size:13px; font-weight:900; color:#fff;
+      box-shadow:0 0 10px rgba(255,80,0,0.5);
+    }
+    .step-title { font-size:12px; font-weight:700; color:#fff; letter-spacing:1px; margin-bottom:2px; }
+    .step-desc  { font-family:'Rajdhani',sans-serif; font-size:11px; color:rgba(255,255,255,0.55); letter-spacing:0.5px; }
+    kbd {
+      background:rgba(255,255,255,0.12); border:1px solid rgba(255,80,0,0.4);
+      border-radius:4px; padding:1px 5px; font-family:'Orbitron',monospace;
+      font-size:10px; color:#ff9944;
+    }
+    #flash { position:absolute; inset:0; background:white; opacity:0; pointer-events:none; z-index:5; transition:opacity 0.05s; }
+    .float-text { position:absolute; font-family:'Orbitron',monospace; font-size:11px; font-weight:700; pointer-events:none; z-index:6; animation:floatUp 1s ease-out forwards; white-space:nowrap; }
+    @keyframes floatUp { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-55px) scale(1.2)} }
+
+    /* Touch buttons */
+    #touchControls { position:absolute; bottom:14px; left:0; right:0; display:flex; justify-content:space-between; padding:0 16px; pointer-events:none; z-index:8; }
+    .touch-btn { width:62px; height:62px; border:2px solid rgba(255,80,0,0.55); border-radius:50%; background:rgba(255,80,0,0.18); display:flex; align-items:center; justify-content:center; font-size:22px; pointer-events:all; cursor:pointer; user-select:none; -webkit-user-select:none; transition:background 0.1s; }
+    .touch-btn:active { background:rgba(255,80,0,0.4); }
+  </style>
+</head>
+<body>
+<div id="gameWrapper">
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div style="margin-bottom:1px;">
+      <div style="font-size:10px;letter-spacing:3px;color:#ff5000;font-family:'Rajdhani',sans-serif;font-weight:600;">STREET</div>
+      <div style="font-size:20px;font-weight:900;color:#fff;letter-spacing:1px;">RACER</div>
+    </div>
+
+    <div class="stat-box">
+      <div class="stat-label">Score</div>
+      <div class="stat-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Best</div>
+      <div class="stat-value small" id="bestDisplay">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Level</div>
+      <div class="stat-value" id="levelDisplay">1</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Lives</div>
+      <div id="livesDisplay">
+        <span class="heart" id="h1">❤️</span>
+        <span class="heart" id="h2">❤️</span>
+        <span class="heart" id="h3">❤️</span>
+      </div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Speed</div>
+      <div id="speedBar"><div id="speedFill"></div></div>
+      <div class="stat-value small" id="speedDisplay" style="margin-top:4px;">1x</div>
+    </div>
+
+    <!-- Power-up HUD -->
+    <div id="powerupBox">
+      <div class="pu-label">Power-ups</div>
+      <div class="pu-row"><div class="pu-icon">🛡️</div><div class="pu-bar-bg"><div class="pu-bar" id="bar-shield"></div></div><div class="pu-status" id="st-shield">OFF</div></div>
+      <div class="pu-row"><div class="pu-icon">⚡</div><div class="pu-bar-bg"><div class="pu-bar" id="bar-turbo"></div></div><div class="pu-status" id="st-turbo">OFF</div></div>
+      <div class="pu-row"><div class="pu-icon">💣</div><div class="pu-bar-bg"><div class="pu-bar" id="bar-bomb"></div></div><div class="pu-status" id="st-bomb">OFF</div></div>
+      <div class="pu-row"><div class="pu-icon">🧲</div><div class="pu-bar-bg"><div class="pu-bar" id="bar-magnet"></div></div><div class="pu-status" id="st-magnet">OFF</div></div>
+    </div>
+
+    <!-- Arrow key visual -->
+    <div id="arrowHint">
+      <div class="arrow-label">Controls</div>
+      <div class="arrow-keys">
+        <div class="arrow-row">
+          <div class="key" id="key-left">⬅️</div>
+          <div class="key" id="key-right">➡️</div>
+        </div>
+        <div style="font-family:'Rajdhani',sans-serif;font-size:9px;color:rgba(255,255,255,0.3);letter-spacing:1px;text-align:center;margin-top:3px;">ARROW or A / D</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div id="canvasContainer" tabindex="0">
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div id="flash"></div>
+
+    <div class="overlay" id="startScreen">
+      <h1>STREET<br><span>RACER</span></h1>
+
+      <!-- Step by step guide -->
+      <div id="stepsBox">
+        <div class="step-row">
+          <div class="step-num">1</div>
+          <div class="step-text">
+            <div class="step-title">📁 File Save Karo</div>
+            <div class="step-desc">index.html download karke apne computer mein save karo</div>
+          </div>
+        </div>
+        <div class="step-row">
+          <div class="step-num">2</div>
+          <div class="step-text">
+            <div class="step-title">🌐 Browser Mein Kholo</div>
+            <div class="step-desc">index.html pe double-click karo — Chrome / Edge / Firefox</div>
+          </div>
+        </div>
+        <div class="step-row">
+          <div class="step-num">3</div>
+          <div class="step-text">
+            <div class="step-title">⬅️ ➡️ Arrow Keys Dabao</div>
+            <div class="step-desc">Car left-right move karegi &nbsp;|&nbsp; ya <kbd>A</kbd> <kbd>D</kbd> keys use karo</div>
+          </div>
+        </div>
+        <div class="step-row">
+          <div class="step-num">4</div>
+          <div class="step-text">
+            <div class="step-title">🚗💨 Car Move Karegi!</div>
+            <div class="step-desc">Enemy cars se bachao, coins lo, power-ups collect karo</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-legend">
+        <div class="pu-leg-item">🛡️ Shield — safe</div>
+        <div class="pu-leg-item">⚡ Turbo — fast</div>
+        <div class="pu-leg-item">💣 Bomb — blast</div>
+        <div class="pu-leg-item">🧲 Magnet — coins</div>
+      </div>
+
+      <button class="btn" id="startBtn">▶ START ENGINE</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOver">
+      <h1>GAME<br><span>OVER</span></h1>
+      <div class="final-score" id="finalScore">0</div>
+      <p>FINAL SCORE</p>
+      <button class="btn" id="restartBtn">↺ RESTART</button>
+    </div>
+
+    <!-- On-screen arrow buttons always visible -->
+    <div id="touchControls">
+      <div class="touch-btn" id="leftBtn">⬅️</div>
+      <div class="touch-btn" id="rightBtn">➡️</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Setup ────────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const canvasContainer = document.getElementById('canvasContainer');
+
+// Focus canvas container so keyboard events work
+canvasContainer.focus();
+window.addEventListener('click', () => canvasContainer.focus());
+window.addEventListener('mousedown', () => canvasContainer.focus());
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const CAR_W=38, CAR_H=68, ROAD_L=90, ROAD_R=310;
+const LANE_LINES=[145,200,255];
+const PU_DUR={shield:300,turbo:240,bomb:1,magnet:360};
+const PU_COLORS={shield:'#4488ff',turbo:'#ffaa00',bomb:'#ff4400',magnet:'#aa44ff'};
+const PU_ICONS={shield:'🛡️',turbo:'⚡',bomb:'💣',magnet:'🧲'};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let state='idle', score=0, best=0, lives=3, level=1, frame=0;
+let carX=185, carY=500, carSpeed=0;
+let keyLeft=false, keyRight=false, invincible=0;
+let roadOffset=0, dashOffset=0;
+let enemies=[], particles=[], coins=[], powerups=[];
+let enemySpawnTimer=0, enemySpawnInterval=80, coinSpawnTimer=0, puSpawnTimer=0;
+let pu={shield:0,turbo:0,bomb:0,magnet:0};
+let trees=[];
+for(let i=0;i<8;i++) trees.push({x:Math.random()<0.5?20+Math.random()*55:340+Math.random()*40,y:Math.random()*600});
+
+// ─── DOM refs ─────────────────────────────────────────────────────────────────
+const scoreEl=document.getElementById('scoreDisplay');
+const bestEl=document.getElementById('bestDisplay');
+const levelEl=document.getElementById('levelDisplay');
+const speedEl=document.getElementById('speedDisplay');
+const speedFill=document.getElementById('speedFill');
+const finalScoreEl=document.getElementById('finalScore');
+const startScreen=document.getElementById('startScreen');
+const gameOverScreen=document.getElementById('gameOver');
+const flashEl=document.getElementById('flash');
+const puBars={shield:document.getElementById('bar-shield'),turbo:document.getElementById('bar-turbo'),bomb:document.getElementById('bar-bomb'),magnet:document.getElementById('bar-magnet')};
+const puSts={shield:document.getElementById('st-shield'),turbo:document.getElementById('st-turbo'),bomb:document.getElementById('st-bomb'),magnet:document.getElementById('st-magnet')};
+const keyLeftEl=document.getElementById('key-left');
+const keyRightEl=document.getElementById('key-right');
+
+// ─── Keyboard Controls ────────────────────────────────────────────────────────
+function setKey(key, val) {
+  if(key==='left')  { keyLeft=val;  keyLeftEl.classList.toggle('pressed',val); }
+  if(key==='right') { keyRight=val; keyRightEl.classList.toggle('pressed',val); }
+}
+
+// Listen on WINDOW so it always works regardless of focus
+window.addEventListener('keydown', e => {
+  if(e.key==='ArrowLeft'  || e.key==='a' || e.key==='A') { setKey('left',true);  e.preventDefault(); }
+  if(e.key==='ArrowRight' || e.key==='d' || e.key==='D') { setKey('right',true); e.preventDefault(); }
+  if((e.key===' '||e.key==='Enter') && state==='idle') startGame();
+  if((e.key===' '||e.key==='Enter') && state==='dead') restartGame();
+});
+window.addEventListener('keyup', e => {
+  if(e.key==='ArrowLeft'  || e.key==='a' || e.key==='A') setKey('left',false);
+  if(e.key==='ArrowRight' || e.key==='d' || e.key==='D') setKey('right',false);
+});
+
+// ─── Touch / Mouse buttons ────────────────────────────────────────────────────
+const leftBtn  = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+
+function addHoldListeners(el, key) {
+  el.addEventListener('touchstart',  e=>{ setKey(key,true);  e.preventDefault(); }, {passive:false});
+  el.addEventListener('touchend',    e=>{ setKey(key,false); e.preventDefault(); }, {passive:false});
+  el.addEventListener('touchcancel', e=>{ setKey(key,false); e.preventDefault(); }, {passive:false});
+  el.addEventListener('mousedown',   ()=> setKey(key,true));
+  el.addEventListener('mouseup',     ()=> setKey(key,false));
+  el.addEventListener('mouseleave',  ()=> setKey(key,false));
+}
+addHoldListeners(leftBtn,  'left');
+addHoldListeners(rightBtn, 'right');
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+// ─── Game flow ────────────────────────────────────────────────────────────────
+function startGame(){
+  startScreen.classList.add('hidden');
+  state='playing'; score=0; lives=3; level=1; frame=0;
+  carX=185; carY=500; carSpeed=0; keyLeft=false; keyRight=false;
+  enemies=[]; particles=[]; coins=[]; powerups=[];
+  enemySpawnInterval=80; enemySpawnTimer=0; coinSpawnTimer=0; puSpawnTimer=0;
+  invincible=0; pu={shield:0,turbo:0,bomb:0,magnet:0};
+  updateHUD(); updateHearts(); updatePuHUD();
+}
+function restartGame(){ gameOverScreen.classList.add('hidden'); startGame(); }
+function gameEnd(){
+  state='dead';
+  if(score>best) best=score;
+  finalScoreEl.textContent=score; bestEl.textContent=best;
+  gameOverScreen.classList.remove('hidden'); flashScreen();
+}
+
+// ─── HUD ──────────────────────────────────────────────────────────────────────
+function updateHUD(){
+  scoreEl.textContent=score; bestEl.textContent=best; levelEl.textContent=level;
+  const spd=getGameSpeed();
+  speedEl.textContent=spd.toFixed(1)+'x';
+  speedFill.style.width=Math.min(100,(spd-1)/4*100+10)+'%';
+}
+function updateHearts(){
+  for(let i=1;i<=3;i++) document.getElementById('h'+i).classList.toggle('empty',i>lives);
+}
+function updatePuHUD(){
+  for(const k of ['shield','turbo','bomb','magnet']){
+    const pct=pu[k]>0?Math.min(100,pu[k]/PU_DUR[k]*100):0;
+    puBars[k].style.width=pct+'%';
+    if(pu[k]>0){puSts[k].textContent='ON';puSts[k].classList.add('active');}
+    else{puSts[k].textContent='OFF';puSts[k].classList.remove('active');}
+  }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function getGameSpeed(){ return 1+level*0.4+(score/800); }
+function flashScreen(color='white'){
+  flashEl.style.background=color; flashEl.style.opacity='0.5';
+  setTimeout(()=>flashEl.style.opacity='0',80);
+}
+function spawnParticles(x,y,color,n=14){
+  for(let i=0;i<n;i++){
+    const angle=(Math.PI*2/n)*i+Math.random()*0.3, spd=2+Math.random()*4;
+    particles.push({x,y,vx:Math.cos(angle)*spd,vy:Math.sin(angle)*spd,life:40+Math.random()*20,maxLife:60,color,size:3+Math.random()*4});
+  }
+}
+function addFloat(x,y,text,color){
+  const d=document.createElement('div');
+  d.className='float-text'; d.textContent=text; d.style.color=color;
+  d.style.left=x+'px'; d.style.top=y+'px';
+  canvasContainer.appendChild(d);
+  setTimeout(()=>d.remove(),1000);
+}
+function activatePowerup(type,px,py){
+  if(type==='bomb'){
+    const n=enemies.length;
+    enemies.forEach(e=>spawnParticles(e.x+CAR_W/2,e.y+CAR_H/2,'#ff6600',10));
+    enemies=[]; score+=n*20; flashScreen('#ff4400');
+    addFloat(px-30,py-20,'💣 BOOM! +'+n*20,'#ff6644');
+  } else {
+    pu[type]=PU_DUR[type];
+    const L={shield:'🛡️ SHIELD!',turbo:'⚡ TURBO!',magnet:'🧲 MAGNET!'};
+    const C={shield:'#88ccff',turbo:'#ffee44',magnet:'#dd88ff'};
+    addFloat(px-35,py-20,L[type],C[type]);
+  }
+}
+
+// ─── Drawing ──────────────────────────────────────────────────────────────────
+function rr(x,y,w,h,r,fill){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath(); ctx.fillStyle=fill; ctx.fill();
+}
+
+function drawCar(x,y,w,h,color,accent,isPlayer){
+  rr(x,y,w,h,8,color);
+  rr(x+5,y+(isPlayer?h-25:5),w-10,18,3,accent);
+  rr(x+5,y+(isPlayer?h-48:22),w-10,18,3,'rgba(180,230,255,0.7)');
+  ctx.fillStyle='#1a1a1a';
+  ctx.fillRect(x-5,y+8,7,14);ctx.fillRect(x+w-2,y+8,7,14);
+  ctx.fillRect(x-5,y+h-22,7,14);ctx.fillRect(x+w-2,y+h-22,7,14);
+  ctx.fillStyle='rgba(255,255,255,0.3)';
+  ctx.fillRect(x-3,y+10,3,6);ctx.fillRect(x+w,y+10,3,6);
+  if(isPlayer){
+    ctx.fillStyle='#ff4400';ctx.fillRect(x+4,y+h-8,8,5);ctx.fillRect(x+w-12,y+h-8,8,5);
+    if(!invincible||frame%4<2){
+      ctx.save();ctx.shadowColor='#ffffaa';ctx.shadowBlur=12;ctx.fillStyle='#ffffaa';
+      ctx.fillRect(x+4,y+4,8,5);ctx.fillRect(x+w-12,y+4,8,5);ctx.restore();
+    }
+    if(pu.shield>0){
+      ctx.save();ctx.shadowColor='#4488ff';ctx.shadowBlur=20;
+      ctx.strokeStyle='rgba(100,180,255,'+(0.5+0.3*Math.sin(frame*0.15))+')';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(x+w/2,y+h/2,w*0.8,0,Math.PI*2);ctx.stroke();ctx.restore();
+    }
+    if(pu.magnet>0){
+      ctx.save();ctx.shadowColor='#aa44ff';ctx.shadowBlur=14;
+      ctx.strokeStyle='rgba(180,100,255,'+(0.4+0.25*Math.sin(frame*0.2))+')';
+      ctx.lineWidth=1.5;ctx.setLineDash([4,5]);
+      ctx.beginPath();ctx.arc(x+w/2,y+h/2,60,0,Math.PI*2);ctx.stroke();
+      ctx.setLineDash([]);ctx.restore();
+    }
+    if(pu.turbo>0){
+      ctx.save();ctx.shadowColor='#ffaa00';ctx.shadowBlur=12;
+      ctx.fillStyle='rgba(255,'+(80+Math.random()*100)+',0,'+(0.6+Math.random()*0.4)+')';
+      ctx.beginPath();ctx.moveTo(x+9,y+h);ctx.lineTo(x+w/2,y+h+15+Math.random()*12);ctx.lineTo(x+w-9,y+h);
+      ctx.fill();ctx.restore();
+    }
+  } else {
+    ctx.save();ctx.shadowColor='#ff2200';ctx.shadowBlur=8;ctx.fillStyle='#ff4400';
+    ctx.fillRect(x+4,y+h-8,8,5);ctx.fillRect(x+w-12,y+h-8,8,5);ctx.restore();
+  }
+}
+
+function drawRoad(){
+  ctx.fillStyle='#2a2a2a';ctx.fillRect(ROAD_L,0,ROAD_R-ROAD_L,canvas.height);
+  ctx.fillStyle='#f5c518';ctx.fillRect(ROAD_L,0,5,canvas.height);ctx.fillRect(ROAD_R-5,0,5,canvas.height);
+  ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.setLineDash([30,20]);ctx.lineDashOffset=-dashOffset;ctx.lineWidth=2;
+  LANE_LINES.forEach(lx=>{ctx.beginPath();ctx.moveTo(lx,0);ctx.lineTo(lx,canvas.height);ctx.stroke();});
+  ctx.setLineDash([]);
+  ctx.fillStyle='#1a3a1a';ctx.fillRect(0,0,ROAD_L,canvas.height);ctx.fillRect(ROAD_R,0,canvas.width-ROAD_R,canvas.height);
+  const sh=30;
+  for(let sy=(-roadOffset%(sh*2));sy<canvas.height;sy+=sh*2){
+    ctx.fillStyle='rgba(255,255,255,0.07)';ctx.fillRect(0,sy,ROAD_L,sh);ctx.fillRect(ROAD_R,sy,canvas.width-ROAD_R,sh);
+  }
+}
+function drawTrees(){
+  trees.forEach(t=>{
+    ctx.fillStyle='#5a3a1a';ctx.fillRect(t.x-3,t.y+10,6,14);
+    ctx.fillStyle='#1a5a1a';ctx.beginPath();ctx.arc(t.x,t.y+6,12,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#2a7a2a';ctx.beginPath();ctx.arc(t.x-3,t.y+2,8,0,Math.PI*2);ctx.fill();
+  });
+}
+function drawCoin(c){
+  ctx.save();ctx.shadowColor='#ffcc00';ctx.shadowBlur=12;
+  ctx.fillStyle='#ffcc00';ctx.beginPath();ctx.arc(c.x,c.y,9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffee66';ctx.beginPath();ctx.arc(c.x-2,c.y-2,4,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawPowerupItem(p){
+  ctx.save();ctx.shadowColor=PU_COLORS[p.type];ctx.shadowBlur=18;
+  const pulse=0.85+0.15*Math.sin(frame*0.08+p.phase);
+  ctx.fillStyle=PU_COLORS[p.type]+'33';ctx.beginPath();ctx.arc(p.x,p.y,17*pulse,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=PU_COLORS[p.type];ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,14*pulse,0,Math.PI*2);ctx.stroke();
+  ctx.restore();ctx.font='15px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(PU_ICONS[p.type],p.x,p.y);
+}
+function drawParticles(){
+  particles.forEach(p=>{const a=p.life/p.maxLife;ctx.globalAlpha=a;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*a,0,Math.PI*2);ctx.fill();});
+  ctx.globalAlpha=1;
+}
+
+// ─── Game Loop ────────────────────────────────────────────────────────────────
+function gameLoop(){
+  requestAnimationFrame(gameLoop);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(state!=='playing'){drawRoad();drawTrees();return;}
+
+  frame++;
+  const spd=getGameSpeed();
+  roadOffset=(roadOffset+spd*4)%canvas.height;
+  dashOffset=(dashOffset+spd*4)%50;
+
+  trees.forEach(t=>{t.y+=spd*3;if(t.y>canvas.height+30){t.y=-30;t.x=Math.random()<0.5?15+Math.random()*55:335+Math.random()*50;}});
+
+  // Player movement — uses keyLeft / keyRight which window listener updates
+  const maxSpd=pu.turbo>0?7.5:4.5;
+  const accel=pu.turbo>0?0.65:0.4;
+  if(keyLeft)  carSpeed-=accel;
+  if(keyRight) carSpeed+=accel;
+  if(!keyLeft&&!keyRight) carSpeed*=0.85;
+  carSpeed=Math.max(-maxSpd,Math.min(maxSpd,carSpeed));
+  carX+=carSpeed;
+  carX=Math.max(ROAD_L+2,Math.min(ROAD_R-CAR_W-2,carX));
+
+  for(const k of ['shield','turbo','magnet']) if(pu[k]>0) pu[k]--;
+  score+=1;
+  if(score%500===0) level++;
+  if(score%300===0&&enemySpawnInterval>30) enemySpawnInterval-=3;
+  if(invincible>0) invincible--;
+
+  // Spawn enemies
+  enemySpawnTimer++;
+  if(enemySpawnTimer>=enemySpawnInterval){
+    enemySpawnTimer=0;
+    const lW=(ROAD_R-ROAD_L-CAR_W)/3,li=Math.floor(Math.random()*3);
+    const ex=ROAD_L+4+li*lW+(lW-CAR_W)/2;
+    const cs=[['#1a5aff','#0033cc'],['#22cc44','#116622'],['#cc22aa','#881177'],['#ffaa00','#cc7700'],['#aaaaff','#5555cc'],['#ff6644','#cc3322']];
+    const c=cs[Math.floor(Math.random()*cs.length)];
+    enemies.push({x:ex,y:-CAR_H-10,speed:(2+Math.random()*1.5)*spd*0.7,color:c[0],accent:c[1]});
+  }
+
+  // Spawn coins
+  coinSpawnTimer++;
+  if(coinSpawnTimer>=110){coinSpawnTimer=0;coins.push({x:ROAD_L+20+Math.random()*(ROAD_R-ROAD_L-40),y:-20});}
+
+  // Spawn powerups
+  puSpawnTimer++;
+  if(puSpawnTimer>=340){
+    puSpawnTimer=0;
+    const types=['shield','turbo','bomb','magnet'];
+    const type=types[Math.floor(Math.random()*types.length)];
+    powerups.push({x:ROAD_L+30+Math.random()*(ROAD_R-ROAD_L-60),y:-20,type,phase:Math.random()*Math.PI*2});
+  }
+
+  enemies.forEach(e=>{e.y+=e.speed;});
+  enemies=enemies.filter(e=>e.y<canvas.height+CAR_H+10);
+
+  coins.forEach(c=>{
+    c.y+=spd*3;
+    if(pu.magnet>0){const dx=(carX+CAR_W/2)-c.x,dy=(carY+CAR_H/2)-c.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<110){c.x+=dx*0.13;c.y+=dy*0.13;}}
+  });
+  coins=coins.filter(c=>c.y<canvas.height+20);
+
+  powerups.forEach(p=>{p.y+=spd*2.5;});
+  powerups=powerups.filter(p=>p.y<canvas.height+20);
+
+  // Collision: enemy
+  if(invincible===0){
+    enemies.forEach((e,idx)=>{
+      if(carX<e.x+CAR_W-4&&carX+CAR_W>e.x+4&&carY<e.y+CAR_H-4&&carY+CAR_H>e.y+4){
+        if(pu.shield>0){
+          spawnParticles(e.x+CAR_W/2,e.y+CAR_H/2,'#4488ff',10);
+          enemies.splice(idx,1);score+=30;flashScreen('#4488ff');
+        } else {
+          lives--;invincible=90;
+          spawnParticles(carX+CAR_W/2,carY+CAR_H/2,'#ff5500');
+          spawnParticles(e.x+CAR_W/2,e.y+CAR_H/2,'#ffaa00');
+          enemies.splice(idx,1);flashScreen();updateHearts();
+          if(lives<=0) setTimeout(gameEnd,200);
+        }
+      }
+    });
+  }
+
+  // Collision: coin
+  coins.forEach((c,idx)=>{
+    if(carX<c.x+10&&carX+CAR_W>c.x-10&&carY<c.y+10&&carY+CAR_H>c.y-10){
+      score+=50;spawnParticles(c.x,c.y,'#ffcc00',8);coins.splice(idx,1);
+    }
+  });
+
+  // Collision: powerup
+  powerups.forEach((p,idx)=>{
+    if(carX<p.x+18&&carX+CAR_W>p.x-18&&carY<p.y+18&&carY+CAR_H>p.y-18){
+      activatePowerup(p.type,p.x,p.y);spawnParticles(p.x,p.y,PU_COLORS[p.type],14);powerups.splice(idx,1);
+    }
+  });
+
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.1;p.life--;});
+  particles=particles.filter(p=>p.life>0);
+
+  drawRoad();drawTrees();
+  coins.forEach(drawCoin);
+  powerups.forEach(drawPowerupItem);
+  enemies.forEach(e=>drawCar(e.x,e.y,CAR_W,CAR_H,e.color,e.accent,false));
+  if(!invincible||frame%6<4) drawCar(carX,carY,CAR_W,CAR_H,'#e8e8e8','#cc0000',true);
+
+  const blur=ctx.createLinearGradient(0,0,0,70);
+  blur.addColorStop(0,'rgba(0,0,0,0.6)');blur.addColorStop(1,'transparent');
+  ctx.fillStyle=blur;ctx.fillRect(0,0,canvas.width,70);
+
+  drawParticles();
+  updateHUD();updatePuHUD();
+}
+
+updateHearts();updatePuHUD();gameLoop();
+</script>
+</body>
+</html>
